@@ -273,6 +273,7 @@ function closeModal(force) {
 }
 
 function setAuthTab(tab) {
+  document.getElementById("auth-view").classList.toggle("register-active", tab === "register");
   document.querySelectorAll(".auth-tab").forEach(function(b){ b.classList.toggle("active", b.dataset.authTab === tab); });
   document.getElementById("login-form").classList.toggle("hidden", tab !== "login");
   document.getElementById("register-form").classList.toggle("hidden", tab !== "register");

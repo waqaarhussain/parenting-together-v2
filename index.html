@@ -35,9 +35,10 @@
         <form id="register-form" class="auth-form hidden">
           <div class="field"><label>Your name</label><input name="name" required placeholder="Alex"></div>
           <div class="field"><label>Email</label><input name="email" type="email" autocomplete="email" required placeholder="you@example.com"></div>
-          <div class="field"><label>Password</label><input name="password" minlength="8" type="password" autocomplete="new-password" required placeholder="At least 8 characters"></div>
-          <div class="field"><label>Vault password</label><input name="vault_password" minlength="8" type="password" autocomplete="new-password" required placeholder="At least 8 characters"><small class="field-help">This unlocks your encrypted records on a new device. It can be the same as your account password.</small></div>
+          <div class="field register-full"><label>Password</label><input name="password" minlength="8" type="password" autocomplete="new-password" required placeholder="At least 8 characters"></div>
+          <div class="field"><label>Vault password</label><input name="vault_password" minlength="8" type="password" autocomplete="new-password" required placeholder="At least 8 characters"></div>
           <div class="field"><label>Confirm vault password</label><input name="vault_password_confirm" minlength="8" type="password" autocomplete="new-password" required></div>
+          <p class="register-help register-full">Your vault password unlocks encrypted records on a new device. It can be the same as your account password.</p>
           <div class="field"><label>Timezone</label><select id="register-timezone" name="timezone_name" required></select></div>
           <div class="field"><label>Calendar event colour</label><select name="calendar_color" required><option value="#8a74ff">🟣 Purple</option><option value="#3b82f6">🔵 Blue</option><option value="#14b8a6">🟦 Teal</option><option value="#22c55e">🟢 Green</option><option value="#f97316">🟠 Orange</option><option value="#ec4899">🩷 Pink</option></select></div>
           <button class="soft-button wide" type="submit">Create Account</button>
