@@ -1,0 +1,14 @@
+{
+  "name": "parenting-together-v2",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "validate": "node scripts/validate-artifact.mjs",
+    "dev": "node scripts/build.mjs && node scripts/dev.mjs"
+  }
+}

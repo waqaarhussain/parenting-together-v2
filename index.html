@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en" data-theme="system">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#111827">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <script>
+    if (window.navigator.standalone === true || window.matchMedia("(display-mode: standalone)").matches) {
+      document.documentElement.classList.add("standalone");
+    }
+  </script>
+  <title>Parenting Together v2</title>
+  <link rel="manifest" href="/static/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/static/icon-180.png">
+  <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/app.css?v=v2-1">
+</head>
+<body>
+  <div id="connection-status" class="connection-status" role="status" hidden>Offline. Reconnect to load or save family records.</div>
+  <div id="auth-view" class="auth-shell">
+    <section class="auth-panel">
+      <button id="auth-theme" class="icon-button theme-toggle" aria-label="Toggle theme"></button>
+      <div class="auth-card">
+        <div class="auth-tabs">
+          <button class="auth-tab active" data-auth-tab="login">Sign in</button>
+          <button class="auth-tab" data-auth-tab="register">Create account</button>
+        </div>
+        <form id="login-form" class="auth-form">
+          <div class="field"><label>Email</label><input name="identifier" type="email" autocomplete="email" required placeholder="you@example.com"></div>
+          <div class="field"><label>Password</label><input name="password" type="password" autocomplete="current-password" required placeholder="••••••••"></div>
+          <button class="soft-button wide" type="submit">Sign in</button>
+        </form>
+        <form id="register-form" class="auth-form hidden">
+          <div class="field"><label>Your name</label><input name="name" required placeholder="Alex"></div>
+          <div class="field"><label>Email</label><input name="email" type="email" autocomplete="email" required placeholder="you@example.com"></div>
+          <div class="field"><label>Password</label><input name="password" minlength="8" type="password" autocomplete="new-password" required placeholder="At least 8 characters"></div>
+          <div class="field"><label>Vault password</label><input name="vault_password" minlength="8" type="password" autocomplete="new-password" required placeholder="At least 8 characters"><small class="field-help">This unlocks your encrypted records on a new device. It can be the same as your account password.</small></div>
+          <div class="field"><label>Confirm vault password</label><input name="vault_password_confirm" minlength="8" type="password" autocomplete="new-password" required></div>
+          <div class="field"><label>Timezone</label><select id="register-timezone" name="timezone_name" required></select></div>
+          <div class="field"><label>Calendar event colour</label><select name="calendar_color" required><option value="#8a74ff">🟣 Purple</option><option value="#3b82f6">🔵 Blue</option><option value="#14b8a6">🟦 Teal</option><option value="#22c55e">🟢 Green</option><option value="#f97316">🟠 Orange</option><option value="#ec4899">🩷 Pink</option></select></div>
+          <button class="soft-button wide" type="submit">Create Account</button>
+          <p class="microcopy">Keep your vault password safe. We cannot reset it or restore encrypted records without it.</p>
+        </form>
+      </div>
+    </section>
+  </div>
+
+  <div id="app-view" class="app-shell hidden">
+    <aside class="sidebar">
+      <div class="sidebar-brand"><div class="brand-mark">PT</div><div><strong>Parenting</strong><span>Together</span></div></div>
+      <div id="family-card" class="family-card"></div>
+      <nav id="desktop-nav" class="nav-list"></nav>
+      <div class="sidebar-footer">
+        <button id="sidebar-theme" class="soft-button"></button>
+        <button id="logout-button" class="soft-button">Sign out</button>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <header class="topbar">
+        <p id="page-title" class="topbar-page-label">Home</p>
+        <div class="topbar-actions">
+          <button id="topbar-theme" class="icon-button theme-toggle topbar-theme" type="button" aria-label="Toggle theme"></button>
+          <button id="feature-request-button" class="icon-button" aria-label="Request a feature"></button>
+          <button id="notification-button" class="icon-button notification-button" aria-label="Notifications"><span id="notification-badge" class="notification-badge hidden"></span></button>
+          <button id="search-shortcut" class="icon-button" aria-label="Search"></button>
+          <button id="user-avatar" class="avatar" type="button" aria-label="Account menu" aria-expanded="false" aria-controls="account-menu"></button>
+          <div id="account-menu" class="account-menu hidden" aria-label="Account actions">
+            <button id="account-signout" class="soft-button" type="button">Sign out</button>
+          </div>
+        </div>
+      </header>
+      <section id="page" class="page"></section>
+    </main>
+
+    <nav id="mobile-nav" class="mobile-nav"></nav>
+  </div>
+
+  <div id="modal" class="modal-backdrop hidden"><div class="modal-card"><button id="modal-close" class="modal-close">×</button><div id="modal-content"></div></div></div>
+  <div id="toast" class="toast hidden"></div>
+  <script>window.PT_APP_VERSION = "v2-1";</script>
+  <script src="/static/qrcode.js?v=v2-1"></script>
+  <script src="/static/jsqr.js?v=v2-1"></script>
+  <script src="/static/vault.js?v=v2-1"></script>
+  <script src="/static/app.js?v=v2-1"></script>
+</body>
+</html>
+
