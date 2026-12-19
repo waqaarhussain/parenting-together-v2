@@ -340,36 +340,54 @@ final class FamilyStore: ObservableObject {
 
     func scheduleReminders() {
         refreshTask?.cancel()
-        let records = self.records
-        refreshTask = Task {
-            let centre = UNUserNotificationCenter.current()
-            let settings = await centre.notificationSettings()
-            guard !Task.isCancelled else { return }
-            let allowed = settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional || settings.authorizationStatus == .ephemeral
-            notificationStatus = allowed ? "Enabled" : settings.authorizationStatus == .denied ? "Off in Settings" : "Not enabled"
-            guard allowed else { return }
-            let current = Date()
-            let cal = Calendar.current
-            let through = cal.date(byAdding: .day, value: 60, to: current) ?? current
-            let reminders = records.filter { $0.kind.scheduled && $0.reminder >= 0 && $0.status != "Cancelled" && $0.status != "Completed" }.flatMap { record in
-                record.occurrences(from: current, through: through, maximum: 60).map { date in
-                    (record.id.uuidString + "-" + String(date.timeIntervalSince1970), date.addingTimeInterval(-Double(record.reminder * 60)))
-                }
-            }.filter { $0.1 > current }.sorted { $0.1 < $1.1 }
-            guard !Task.isCancelled else { return }
-            centre.removeAllPendingNotificationRequests()
-            for (id, date) in reminders.prefix(60) {
-                guard !Task.isCancelled else { return }
-                let content = UNMutableNotificationContent()
-                content.title = "Parenting Together"
-                content.body = "You have an upcoming family reminder."
-                content.sound = .default
-                let trigger = UNCalendarNotificationTrigger(dateMatching: cal.dateComponents([.year,.month,.day,.hour,.minute,.second], from: date), repeats: false)
-                do { try await centre.add(UNNotificationRequest(identifier: id, content: content, trigger: trigger)) }
-                catch { notificationStatus = "Some reminders could not be scheduled" }
-            }
+        let snapshot: [FamilyRecord] = records
+        refreshTask = Task<Void, Never> { [weak self] in
+            guard let self else { return }
+            await self.reschedule(snapshot)
         }
     }
+
+    private func reschedule(_ records: [FamilyRecord]) async {
+        let centre = UNUserNotificationCenter.current()
+        let settings = await centre.notificationSettings()
+        guard !Task.isCancelled else { return }
+        let auth = settings.authorizationStatus
+        let allowed = auth == .authorized || auth == .provisional || auth == .ephemeral
+        if allowed { notificationStatus = "Enabled" }
+        else if auth == .denied { notificationStatus = "Off in Settings" }
+        else { notificationStatus = "Not enabled" }
+        guard allowed else { return }
+        let current = Date()
+        let cal = Calendar.current
+        let through = cal.date(byAdding: .day, value: 60, to: current) ?? current
+        var reminders: [(identifier: String, time: Date)] = []
+        for record in records {
+            guard record.kind.scheduled, record.reminder >= 0, record.status != "Cancelled", record.status != "Completed" else { continue }
+            let dates = record.occurrences(from: current, through: through, maximum: 60)
+            for date in dates {
+                let time = date.addingTimeInterval(-Double(record.reminder * 60))
+                guard time > current else { continue }
+                let id = record.id.uuidString + "-" + String(date.timeIntervalSince1970)
+                reminders.append((identifier: id, time: time))
+            }
+        }
+        reminders.sort { first, second in first.time < second.time }
+        guard !Task.isCancelled else { return }
+        centre.removeAllPendingNotificationRequests()
+        for reminder in reminders.prefix(60) {
+            guard !Task.isCancelled else { return }
+            let content = UNMutableNotificationContent()
+            content.title = "Parenting Together"
+            content.body = "You have an upcoming family reminder."
+            content.sound = .default
+            let components = cal.dateComponents([.year,.month,.day,.hour,.minute,.second], from: reminder.time)
+            let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
+            let request = UNNotificationRequest(identifier: reminder.identifier, content: content, trigger: trigger)
+            do { try await centre.add(request) }
+            catch { notificationStatus = "Some reminders could not be scheduled" }
+        }
+    }
+
 }
 
 final class NotificationDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
