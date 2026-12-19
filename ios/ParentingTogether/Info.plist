@@ -8,21 +8,15 @@
 <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
 <key>CFBundleName</key><string>$(PRODUCT_NAME)</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>2.0.0</string>
+<key>CFBundleShortVersionString</key><string>2.1.0</string>
 <key>CFBundleVersion</key><string>$(CURRENT_PROJECT_VERSION)</string>
 <key>LSRequiresIPhoneOS</key><true/>
-<key>NSCameraUsageDescription</key><string>Scan your co-parent’s invitation QR code.</string>
-<key>NSPhotoLibraryUsageDescription</key><string>Choose receipt images or invitation QR codes.</string>
+<key>NSFaceIDUsageDescription</key><string>Unlock your encrypted private family records.</string>
+<key>NSPhotoLibraryUsageDescription</key><string>Choose receipt and record images.</string>
 <key>UILaunchScreen</key><dict/>
 <key>UIApplicationSceneManifest</key><dict>
   <key>UIApplicationSupportsMultipleScenes</key><false/>
-  <key>UISceneConfigurations</key><dict>
-    <key>UIWindowSceneSessionRoleApplication</key><array><dict>
-      <key>UISceneConfigurationName</key><string>Default</string>
-      <key>UISceneDelegateClassName</key><string>$(PRODUCT_MODULE_NAME).SceneDelegate</string>
-    </dict></array>
   </dict>
-</dict>
 <key>UISupportedInterfaceOrientations</key><array>
 <string>UIInterfaceOrientationPortrait</string>
 <string>UIInterfaceOrientationLandscapeLeft</string>

@@ -51,6 +51,6 @@ Account names/emails, calendar scheduling fields, amounts, statuses and operatio
 
 Message chains detect inconsistent changes; they do not independently prove authorship, guarantee legal admissibility or prevent the infrastructure operator from rewriting a complete history. Family keys are shared between the two authorized parents; this version does not provide per-device cryptographic signing or automatic key rotation.
 
-## Later iOS work
+## Native iPhone and iPad edition
 
-An unsigned iPhone/iPad test wrapper is available under [ios/](ios/README.md), with reproducible macOS CI builds. It retains the live hosted v2 frontend, APIs and browser vault encryption. Apple CloudKit integration, signed distribution, TestFlight and App Store distribution remain future work. CloudKit would replace the hosted storage/sync adapter and requires explicit data/key migration plus new sharing and conflict-resolution tests. An IPA wrapper by itself would continue using the current hosted backend. See [docs/architecture.md](docs/architecture.md).
+The [native iOS app](ios/README.md) now uses SwiftUI and an encrypted, device-local vault rather than embedding the hosted PWA. No ChatGPT sign-in or network is required. It includes Face ID/device passcode protection, local reminders, records, calendar, receipts and native PDF sharing. The website and its existing data remain unchanged. This local edition has no account sync, co-parent messaging, remote push, or CloudKit yet. See the iOS README for limitations and signing instructions.

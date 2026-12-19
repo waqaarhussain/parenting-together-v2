@@ -1,9 +1,17 @@
-# iPhone and iPad test app
+# Parenting Together native local edition (2.1)
 
-The initial iOS client is an unsigned ARM64 UIKit app with a persistent WKWebView for the existing v2 Site. It uses the same v2 accounts, same-origin APIs and browser vault encryption. It has no VPS dependency and does not modify the existing website or its audience. The hosted Site's private access policy still applies. A ChatGPT sign-in may be required inside the web view. Embedded authentication, QR camera, receipt sharing and printing must be tested on a real device.
+This version replaces the iOS web wrapper with an actual SwiftUI application for iPhone and iPad. It does not contact the hosted site, ask for ChatGPT or parent credentials, or contain WebKit. The original website and original repository are untouched. The existing v2 PWA is unchanged.
+
+## Included
+- Device Face ID / device passcode unlock, mandatory on opening and returning after backgrounding, with private switcher cover.
+- AES-256-GCM encrypted device-local vault; its key is stored in Keychain with user-presence access control and WhenPasscodeSetThisDeviceOnly. No cloud backup, account registration, network API, or sync. If the key is unavailable, existing ciphertext is not overwritten.
+- Today dashboard, calendar, recurring events, handovers, child profiles, decisions, expense status and totals, communication log, agreements, notes, and private full-text search.
+- Local calendar/handover notifications if enabled by the user. Up to 60 forthcoming alerts over the next 60 days are scheduled on unlock and changes. Open the app periodically to renew later reminders. Lock-screen content is intentionally generic.
+- Import a receipt from Photos or Files (image/PDF, individual attachments up to 8 MiB); encrypted storage and native preview. Export one record as a plaintext PDF only after explicit confirmation; the PDF does not include attachment contents. Native iOS share sheet.
+- Local append-only change-history records (not independently verified evidence); system/light/dark appearance, iPhone/iPad layouts.
+
+## Limitations
+This is a new local-only vault. Existing PWA family records are not copied, deleted, or imported. This build retains the iOS bundle identifier so the signer can install it as an update when compatible, but does not read previous web data. Removing the app or device passcode, changing signing identity, or losing the device may lose the local vault. Keep critical information separately; encrypted backup, transfer and recovery are not implemented in this preview. No co-parent messaging or sync, authentication accounts, remote/APNs pushes, read receipts, or shared invitations; communication is a local record of events only. CloudKit and multi-parent sharing are a future explicit design/migration step after the required developer capabilities are available. A physical device test is necessary for Face ID, key persistence, notification delivery and receipt import after signing.
 
 ## Build
-
-On a Mac with Xcode, run `bash ios/build-ipa.sh` from the repository root. GitHub Actions also builds the unsigned IPA when iOS source changes. Download the artifact and extract the IPA. Use your own trusted sideload signing tool to sign and install it on a registered device. The unsigned file cannot be installed directly or submitted to the App Store. The project targets iOS 16+ for iPhone and iPad.
-
-The app has no bundled credentials, platform bypass token, provisioning profile, Apple signing private key, CloudKit entitlements or notification service. The WKWebView has its own cookie and local vault storage, separate from Safari. Sign in normally and unlock with your vault password if necessary. The test client loads live hosted code, is not a fully native sync or encryption rewrite, and does not yet qualify as an App Store-ready distribution. Background push and iCloud/CloudKit are still future work.
+The existing macOS GitHub Actions workflow builds the unsigned native app for device arm64 with Xcode. Download the workflow IPA and sign using your own authorised signer/Apple account. No paid capabilities or external dependencies are used. Local test: launch, authenticate, create an event and reminder, attach a receipt, lock/reopen, check saved records, and verify a local reminder when the phone is locked. Verify an update and profile refresh with disposable test records before using important family records.
