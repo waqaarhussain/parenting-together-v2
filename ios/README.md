@@ -1,6 +1,10 @@
-# Parenting Together native local edition (2.1)
+# Parenting Together native local edition (2.1.1)
 
 This version replaces the iOS web wrapper with an actual SwiftUI application for iPhone and iPad. It does not contact the hosted site, ask for ChatGPT or parent credentials, or contain WebKit. The original website and original repository are untouched. The existing v2 PWA is unchanged.
+
+## Native interface
+
+The native interface follows the original PWA: its light and dark palette, purple and teal accents, rounded cards, Home dashboard, seven-item mobile navigation, tablet sidebar, month calendar and compact record panels. It remains SwiftUI with local records only. The Messages screen is explicitly a personal communication log, not a co-parent messenger; the account menu gives direct access to expenses, children and settings.
 
 ## Included
 - Device Face ID / device passcode unlock, mandatory on opening and returning after backgrounding, with private switcher cover.

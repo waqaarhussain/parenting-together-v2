@@ -9,7 +9,7 @@ import UniformTypeIdentifiers
 import PDFKit
 import CoreText
 
-private let accent = Color(red: 0.15, green: 0.52, blue: 0.49)
+private let accent = PT.purple
 
 enum RecordKind: String, CaseIterable, Codable, Identifiable {
     case event, handover, child, communication, decision, expense, agreement
@@ -50,12 +50,12 @@ enum RecordKind: String, CaseIterable, Codable, Identifiable {
     var colour: Color {
         switch self {
         case .event: return accent
-        case .handover: return .indigo
-        case .child: return .pink
-        case .communication: return .blue
-        case .decision: return .purple
-        case .expense: return .orange
-        case .agreement: return .green
+        case .handover: return PT.teal
+        case .child: return PT.purple
+        case .communication: return PT.purple
+        case .decision: return PT.purple
+        case .expense: return PT.warning
+        case .agreement: return PT.teal
         }
     }
     var scheduled: Bool { self == .event || self == .handover }
@@ -417,7 +417,7 @@ struct ParentingTogetherApp: App {
                     MainTabs()
                 }
                 if phase != .active && !store.locked {
-                    Color(uiColor: .systemBackground).ignoresSafeArea()
+                    PT.bg.ignoresSafeArea()
                     Image(systemName: "lock.fill").font(.system(size: 36)).foregroundStyle(accent)
                 }
             }
@@ -434,40 +434,344 @@ struct ParentingTogetherApp: App {
     }
 }
 
-@MainActor
-struct LockScreen: View {
-    @EnvironmentObject var store: FamilyStore
+private enum PT {
+    static func shade(_ light: UInt32, _ dark: UInt32) -> Color {
+        Color(uiColor: UIColor { traits in
+            let value = traits.userInterfaceStyle == .dark ? dark : light
+            return UIColor(red: CGFloat((value >> 16) & 255) / 255,
+                           green: CGFloat((value >> 8) & 255) / 255,
+                           blue: CGFloat(value & 255) / 255, alpha: 1)
+        })
+    }
+    static let bg = shade(0xf5f7fb, 0x090d16)
+    static let panel = shade(0xffffff, 0x111723)
+    static let panel2 = shade(0xf0f3f9, 0x171e2d)
+    static let text = shade(0x101626, 0xf4f7fb)
+    static let muted = shade(0x68758b, 0x8b98ae)
+    static let line = shade(0xe4e9f1, 0x242d3f)
+    static let purple = shade(0x6d55f7, 0x8a74ff)
+    static let teal = shade(0x35bdc8, 0x49cbd3)
+    static let soft = shade(0xefedff, 0x24203e)
+    static let input = shade(0xffffff, 0x141b29)
+    static let sidebar = shade(0xffffff, 0x080c14)
+    static let success = shade(0x18784f, 0x38c98a)
+    static let warning = shade(0xa26408, 0xeead49)
+    static let danger = shade(0xc2394a, 0xf07886)
+    static let welcomeStart = shade(0xffffff, 0x10182a)
+    static let welcomeEnd = shade(0xeef4ff, 0x18243c)
+    static let welcomeText = shade(0x101626, 0xffffff)
+    static let welcomeMuted = shade(0x68758b, 0xaeb8cc)
+    static let radius: CGFloat = 18
+}
+
+private struct PTCard<Content: View>: View {
+    let content: Content
+    init(@ViewBuilder content: () -> Content) { self.content = content() }
     var body: some View {
-        VStack(spacing: 22) {
-            Spacer()
-            ZStack {
-                RoundedRectangle(cornerRadius: 30).fill(accent.gradient).frame(width: 102, height: 102)
-                Image(systemName: "heart.text.square.fill").font(.system(size: 45, weight: .semibold)).foregroundStyle(.white)
+        VStack(alignment: .leading, spacing: 14) { content }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(PT.panel, in: RoundedRectangle(cornerRadius: PT.radius))
+            .overlay { RoundedRectangle(cornerRadius: PT.radius).strokeBorder(PT.line, lineWidth: 1) }
+    }
+}
+
+private struct PTHeading: View {
+    let title: String
+    var subtitle: String = ""
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(title).font(.system(size: 17, weight: .bold)).foregroundStyle(PT.text)
+            if !subtitle.isEmpty {
+                Text(subtitle).font(.subheadline).foregroundStyle(PT.muted).fixedSize(horizontal: false, vertical: true)
             }
-            Text("Parenting Together").font(.largeTitle.bold()).multilineTextAlignment(.center)
-            Text("Your private family space").foregroundStyle(.secondary)
-            Spacer()
-            Button {
-                Task { await store.unlock() }
-            } label: {
-                Label(store.authenticating ? "Unlocking…" : "Unlock with Face ID", systemImage: "faceid")
-                    .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 8)
+        }.frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+private struct PTButtonStyle: ButtonStyle {
+    var filled = false
+    var compact = false
+    @Environment(\.isEnabled) private var enabled
+    init(filled: Bool = false, compact: Bool = false) { self.filled = filled; self.compact = compact }
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: compact ? 12 : 15, weight: .semibold))
+            .foregroundStyle(filled ? Color.white : PT.text)
+            .padding(.horizontal, compact ? 10 : 14)
+            .frame(minHeight: compact ? 38 : 46)
+            .background {
+                RoundedRectangle(cornerRadius: compact ? 10 : 13)
+                    .fill(filled ? PT.purple : (configuration.isPressed ? PT.panel2 : PT.panel))
             }
-            .buttonStyle(.borderedProminent).disabled(store.authenticating)
-            Text("Device passcode is available if Face ID cannot authenticate.").font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
-            Text("Only this device · Encrypted storage").font(.caption).foregroundStyle(.secondary)
-        }.padding(30).frame(maxWidth: 480).frame(maxWidth: .infinity, maxHeight: .infinity).background(Color(uiColor: .systemGroupedBackground))
+            .overlay { RoundedRectangle(cornerRadius: compact ? 10 : 13).strokeBorder(filled ? PT.purple : PT.line, lineWidth: 1) }
+            .opacity(enabled ? (configuration.isPressed ? 0.78 : 1) : 0.5)
+    }
+}
+
+private struct PTIcon: View {
+    let symbol: String
+    var body: some View {
+        Image(systemName: symbol).font(.system(size: 17, weight: .medium))
+            .foregroundStyle(PT.text).frame(width: 38, height: 38)
+            .background(PT.panel, in: RoundedRectangle(cornerRadius: 11))
+            .overlay { RoundedRectangle(cornerRadius: 11).strokeBorder(PT.line, lineWidth: 1) }
+    }
+}
+
+private struct PTBrand: View {
+    var size: CGFloat = 42
+    var body: some View {
+        Text("PT").font(.system(size: size * 0.36, weight: .heavy)).foregroundStyle(.white)
+            .frame(width: size, height: size)
+            .background(LinearGradient(colors: [PT.purple, PT.teal], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: size * 0.29))
+    }
+}
+
+private struct PTField<Content: View>: View {
+    let title: String
+    let content: Content
+    init(title: String, @ViewBuilder content: () -> Content) { self.title = title; self.content = content() }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(PT.muted)
+            content
+                .foregroundStyle(PT.text)
+                .padding(11)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .background(PT.input, in: RoundedRectangle(cornerRadius: 13))
+                .overlay { RoundedRectangle(cornerRadius: 13).strokeBorder(PT.line, lineWidth: 1) }
+        }
+    }
+}
+
+private struct PTScroll<Content: View>: View {
+    let content: Content
+    init(@ViewBuilder content: () -> Content) { self.content = content() }
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) { content }
+                .frame(maxWidth: 1120)
+                .padding(14)
+                .frame(maxWidth: .infinity)
+        }.scrollDismissesKeyboard(.interactively).background(PT.bg)
+    }
+}
+
+private struct PTStatus: View {
+    let status: String
+    var colour: Color {
+        switch status {
+        case "Paid", "Agreed", "Completed": return PT.success
+        case "Declined", "Cancelled", "Disputed": return PT.danger
+        case "Pending", "Planned", "Unpaid": return PT.warning
+        default: return PT.muted
+        }
+    }
+    var body: some View {
+        Text(status.uppercased()).font(.system(size: 10, weight: .bold))
+            .foregroundStyle(colour).padding(.vertical, 5).padding(.horizontal, 8)
+            .background(colour.opacity(0.13), in: Capsule())
     }
 }
 
 @MainActor
-struct MainTabs: View {
+struct LockScreen: View {
+    @EnvironmentObject var store: FamilyStore
+    @AppStorage("nativeAppearance") private var appearance = "System"
     var body: some View {
-        TabView {
-            NavigationStack { TodayView() }.tabItem { Label("Today", systemImage: "house") }
-            NavigationStack { CalendarPage() }.tabItem { Label("Calendar", systemImage: "calendar") }
-            NavigationStack { RecordsPage() }.tabItem { Label("Records", systemImage: "folder") }
-            NavigationStack { PreferencesPage() }.tabItem { Label("Settings", systemImage: "gearshape") }
+        ZStack(alignment: .topTrailing) {
+            PT.bg.ignoresSafeArea()
+            GeometryReader { geometry in
+            ScrollView {
+                VStack(spacing: 18) {
+                    PTBrand(size: 58)
+                    Text("Parenting Together").font(.title2.weight(.heavy)).foregroundStyle(PT.text)
+                    Text("Unlock your private family space.").font(.subheadline).foregroundStyle(PT.muted).multilineTextAlignment(.center)
+                    Button {
+                        Task { await store.unlock() }
+                    } label: {
+                        Label(store.authenticating ? "Unlocking…" : "Unlock with Face ID", systemImage: "faceid").frame(maxWidth: .infinity)
+                    }.buttonStyle(PTButtonStyle(filled: true)).disabled(store.authenticating)
+                    Text("Your device passcode can be used instead. Records are encrypted on this device.")
+                        .font(.footnote).foregroundStyle(PT.muted).multilineTextAlignment(.center)
+                }.padding(26).frame(maxWidth: 430)
+                    .background(PT.panel, in: RoundedRectangle(cornerRadius: 28))
+                    .overlay { RoundedRectangle(cornerRadius: 28).strokeBorder(PT.line, lineWidth: 1) }
+                    .padding(20).frame(maxWidth: .infinity, minHeight: geometry.size.height, alignment: .center)
+            }
+            }
+            Button { appearance = appearance == "Dark" ? "Light" : "Dark" } label: {
+                PTIcon(symbol: "sun.max")
+            }.buttonStyle(.plain).padding(14).accessibilityLabel("Toggle theme")
+        }.foregroundStyle(PT.text)
+    }
+}
+
+private enum ShellPage: String, CaseIterable, Identifiable {
+    case home, messages, calendar, handovers, decisions, expenses, rules, evidence, search, children, settings
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .home: return "Home"
+        case .messages: return "Messages"
+        case .calendar: return "Calendar"
+        case .handovers: return "Handovers"
+        case .decisions: return "Decisions"
+        case .expenses: return "Expenses"
+        case .rules: return "Rules"
+        case .evidence: return "Evidence"
+        case .search: return "Search"
+        case .children: return "Children"
+        case .settings: return "Settings"
+        }
+    }
+    var icon: String {
+        switch self {
+        case .home: return "house"
+        case .messages: return "bubble.left.and.bubble.right"
+        case .calendar: return "calendar"
+        case .handovers: return "arrow.left.arrow.right"
+        case .decisions: return "checkmark.circle"
+        case .expenses: return "creditcard"
+        case .rules: return "list.bullet.rectangle"
+        case .evidence: return "checkmark.shield"
+        case .search: return "magnifyingglass"
+        case .children: return "person.2"
+        case .settings: return "gearshape"
+        }
+    }
+    static let mobile: [ShellPage] = [.home,.messages,.calendar,.handovers,.decisions,.rules,.evidence]
+    static let sidebarPages: [ShellPage] = [.home,.messages,.calendar,.handovers,.decisions,.expenses,.rules,.evidence,.search,.children,.settings]
+}
+
+@MainActor
+struct MainTabs: View {
+    @EnvironmentObject var store: FamilyStore
+    @Environment(\.colorScheme) private var scheme
+    @AppStorage("nativeAppearance") private var appearance = "System"
+    @State private var page: ShellPage = .home
+
+    var body: some View {
+        NavigationStack {
+            GeometryReader { geometry in
+                let tablet = geometry.size.width >= 760
+                HStack(spacing: 0) {
+                    if tablet {
+                        sidebar
+                        Rectangle().fill(PT.line).frame(width: 1)
+                    }
+                    VStack(spacing: 0) {
+                        header
+                        Rectangle().fill(PT.line).frame(height: 1)
+                        content(wide: geometry.size.width >= 1120)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        if !tablet { bottomBar }
+                    }
+                }.background(PT.bg)
+            }
+            .toolbar(.hidden, for: .navigationBar)
+        }.foregroundStyle(PT.text)
+    }
+
+    private var header: some View {
+        HStack(spacing: 6) {
+            Text(page.label.uppercased()).font(.system(size: 15, weight: .heavy)).tracking(1.4)
+                .foregroundStyle(PT.muted).lineLimit(1).minimumScaleFactor(0.7)
+            Spacer(minLength: 0)
+            Button { toggleTheme() } label: { PTIcon(symbol: scheme == .dark ? "sun.max" : "moon") }
+                .buttonStyle(.plain).accessibilityLabel("Toggle theme")
+            Button { page = .settings } label: { PTIcon(symbol: "bell") }
+                .buttonStyle(.plain).accessibilityLabel("Reminder settings")
+            Button { page = .search } label: { PTIcon(symbol: "magnifyingglass") }
+                .buttonStyle(.plain).accessibilityLabel("Search")
+            Menu {
+                Button { page = .children } label: { Label("Children", systemImage: "person.2") }
+                Button { page = .expenses } label: { Label("Expenses", systemImage: "creditcard") }
+                Button { page = .settings } label: { Label("Settings", systemImage: "gearshape") }
+                Button { store.lock() } label: { Label("Lock app", systemImage: "lock") }
+            } label: { PTIcon(symbol: "person.crop.circle") }
+                .accessibilityLabel("Account and settings")
+        }.padding(.horizontal, 14).frame(height: 60).background(PT.bg)
+    }
+
+    private var bottomBar: some View {
+        VStack(spacing: 0) {
+            Rectangle().fill(PT.line).frame(height: 1)
+            HStack(spacing: 0) {
+                ForEach(ShellPage.mobile) { item in
+                    Button { page = item } label: {
+                        VStack(spacing: 5) {
+                            Image(systemName: item.icon).font(.system(size: 22, weight: .medium))
+                            Text(item.label).font(.system(size: 9, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                        }
+                        .foregroundStyle(page == item ? PT.purple : PT.muted)
+                        .frame(maxWidth: .infinity, minHeight: 58)
+                        .contentShape(Rectangle())
+                    }.buttonStyle(.plain)
+                        .accessibilityLabel(item.label)
+                        .accessibilityAddTraits(page == item ? .isSelected : [])
+                }
+            }.padding(.horizontal, 3)
+        }.background(PT.panel.ignoresSafeArea(edges: .bottom))
+    }
+
+    private var sidebar: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 12) {
+                PTBrand()
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Parenting").font(.headline)
+                    Text("Together").font(.subheadline).foregroundStyle(PT.muted)
+                }
+            }.padding(.horizontal, 5)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Your family space").font(.subheadline.weight(.bold))
+                Text("Private • On this device").font(.caption).foregroundStyle(PT.muted)
+            }.frame(maxWidth: .infinity, alignment: .leading).padding(12)
+                .background(PT.panel2, in: RoundedRectangle(cornerRadius: 15))
+                .overlay { RoundedRectangle(cornerRadius: 15).strokeBorder(PT.line, lineWidth: 1) }
+            ScrollView {
+                VStack(spacing: 3) {
+                    ForEach(ShellPage.sidebarPages) { item in
+                        Button { page = item } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: item.icon).frame(width: 22)
+                                Text(item.label).font(.subheadline.weight(.semibold))
+                                Spacer(minLength: 0)
+                            }.padding(.horizontal, 12).frame(height: 44)
+                                .foregroundStyle(page == item ? PT.text : PT.muted)
+                                .background(page == item ? PT.panel2 : Color.clear, in: RoundedRectangle(cornerRadius: 12))
+                                .overlay(alignment: .leading) {
+                                    if page == item { RoundedRectangle(cornerRadius: 2).fill(PT.purple).frame(width: 3).padding(.vertical, 6) }
+                                }
+                        }.buttonStyle(.plain).accessibilityAddTraits(page == item ? .isSelected : [])
+                    }
+                }
+            }
+            HStack {
+                Button { toggleTheme() } label: { Label("Theme", systemImage: scheme == .dark ? "sun.max" : "moon") }
+                    .buttonStyle(PTButtonStyle(compact: true))
+                Button { store.lock() } label: { Label("Lock", systemImage: "lock") }.buttonStyle(PTButtonStyle(compact: true))
+            }
+        }.padding(16).frame(width: 240).background(PT.sidebar.ignoresSafeArea())
+    }
+
+    private func toggleTheme() { appearance = scheme == .dark ? "Light" : "Dark" }
+
+    @ViewBuilder private func content(wide: Bool) -> some View {
+        switch page {
+        case .home: TodayView(open: { page = $0 })
+        case .messages: CategoryPage(kind: .communication)
+        case .calendar: CalendarPage(wide: wide)
+        case .handovers: CategoryPage(kind: .handover)
+        case .decisions: CategoryPage(kind: .decision)
+        case .expenses: CategoryPage(kind: .expense)
+        case .rules: CategoryPage(kind: .agreement)
+        case .evidence: AuditPage()
+        case .search: RecordsPage()
+        case .children: CategoryPage(kind: .child)
+        case .settings: PreferencesPage()
         }
     }
 }
@@ -475,9 +779,9 @@ struct MainTabs: View {
 struct KindIcon: View {
     let kind: RecordKind
     var body: some View {
-        Image(systemName: kind.icon).font(.system(size: 19, weight: .semibold))
-            .foregroundStyle(kind.colour).frame(width: 44, height: 44)
-            .background(kind.colour.opacity(0.12), in: RoundedRectangle(cornerRadius: 13))
+        Image(systemName: kind.icon).font(.system(size: 18, weight: .medium))
+            .foregroundStyle(kind.colour).frame(width: 38, height: 38)
+            .background(kind.colour.opacity(0.13), in: RoundedRectangle(cornerRadius: 12))
     }
 }
 
@@ -487,26 +791,30 @@ struct RecordRow: View {
     let record: FamilyRecord
     var date: Date? = nil
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 10) {
             KindIcon(kind: record.kind)
             VStack(alignment: .leading, spacing: 4) {
-                Text(record.title).font(.headline).lineLimit(2)
+                Text(record.title).font(.subheadline.weight(.bold)).foregroundStyle(PT.text).lineLimit(2)
                 if let child = store.childName(record.childID) {
-                    Text(child).font(.subheadline).foregroundStyle(.secondary)
+                    Text(child).font(.caption).foregroundStyle(PT.muted)
                 }
                 if record.kind.scheduled || record.kind == .communication || record.kind == .expense {
                     Text((date ?? record.start).formatted(date: .abbreviated, time: record.kind.scheduled ? .shortened : .omitted))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.caption).foregroundStyle(PT.muted)
                 } else if !record.notes.isEmpty {
-                    Text(record.notes).lineLimit(1).font(.subheadline).foregroundStyle(.secondary)
+                    Text(record.notes).lineLimit(2).font(.caption).foregroundStyle(PT.muted)
                 }
             }
-            Spacer(minLength: 6)
-            VStack(alignment: .trailing, spacing: 4) {
-                if record.kind == .expense { Text(record.money).font(.subheadline.weight(.semibold)) }
-                if !record.status.isEmpty { Text(record.status).font(.caption.weight(.medium)).foregroundStyle(record.status == "Paid" || record.status == "Agreed" || record.status == "Completed" ? .green : .secondary) }
+            Spacer(minLength: 4)
+            VStack(alignment: .trailing, spacing: 5) {
+                if record.kind == .expense { Text(record.money).font(.subheadline.weight(.semibold)).foregroundStyle(PT.text) }
+                if !record.status.isEmpty { PTStatus(status: record.status) }
             }
-        }.padding(.vertical, 4)
+            Image(systemName: "chevron.right").font(.caption.weight(.medium)).foregroundStyle(PT.muted)
+        }.padding(12).frame(maxWidth: .infinity, alignment: .leading)
+            .background(PT.panel, in: RoundedRectangle(cornerRadius: 15))
+            .overlay { RoundedRectangle(cornerRadius: 15).strokeBorder(PT.line, lineWidth: 1) }
+            .contentShape(Rectangle())
     }
 }
 
@@ -515,95 +823,250 @@ struct EmptyMessage: View {
     let title: String
     let message: String
     var body: some View {
-        VStack(spacing: 10) {
-            Image(systemName: icon).font(.system(size: 30)).foregroundStyle(accent)
-            Text(title).font(.headline)
-            Text(message).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
-        }.frame(maxWidth: .infinity).padding(.vertical, 24)
+        VStack(spacing: 7) {
+            Text(title).font(.subheadline.weight(.bold)).foregroundStyle(PT.text)
+            Text(message).font(.subheadline).foregroundStyle(PT.muted).multilineTextAlignment(.center)
+        }.frame(maxWidth: .infinity).padding(.horizontal, 14).padding(.vertical, 26)
+            .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(PT.line, style: StrokeStyle(lineWidth: 1, dash: [5,4])) }
+    }
+}
+
+private struct MetricTile: View {
+    let title: String
+    let value: String
+    let description: String
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title).font(.caption.weight(.semibold)).foregroundStyle(PT.muted)
+            Text(value).font(.system(size: 30, weight: .heavy)).tracking(-1).foregroundStyle(PT.text).lineLimit(1).minimumScaleFactor(0.6)
+            Text(description).font(.caption).foregroundStyle(PT.muted).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }.padding(15).frame(maxWidth: .infinity, minHeight: 133, alignment: .topLeading)
+            .background(LinearGradient(colors: [PT.panel, PT.soft.opacity(0.55)], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: PT.radius))
+            .overlay { RoundedRectangle(cornerRadius: PT.radius).strokeBorder(PT.line, lineWidth: 1) }
     }
 }
 
 @MainActor
-struct TodayView: View {
+private struct TodayView: View {
     @EnvironmentObject var store: FamilyStore
+    let open: (ShellPage) -> Void
     @State private var editing: FamilyRecord?
     var upcoming: [ScheduledItem] {
-        store.items(from: Date(), to: Calendar.current.date(byAdding: .day, value: 14, to: Date()) ?? Date())
+        store.items(from: Date(), to: Calendar.current.date(byAdding: .day, value: 60, to: Date()) ?? Date())
+    }
+    var pendingCount: Int {
+        store.records.filter { ($0.kind == .handover && $0.status == "Planned") || ($0.kind == .decision && $0.status == "Pending") || ($0.kind == .expense && $0.status == "Unpaid") }.count
     }
     var unpaid: Double {
         Double(store.records.filter { $0.kind == .expense && $0.status == "Unpaid" }.reduce(Int64(0)) { $0 + $1.amountPence }) / 100
     }
     var body: some View {
-        List {
-            Section {
-                VStack(alignment: .leading, spacing: 14) {
-                    Text(Date().formatted(.dateTime.weekday(.wide).day().month(.wide))).font(.subheadline).foregroundStyle(.secondary)
-                    Text("Your family at a glance").font(.title2.bold())
-                    HStack {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("\(upcoming.count)").font(.title.bold())
-                            Text("Next 14 days").font(.caption).foregroundStyle(.secondary)
-                        }.frame(maxWidth: .infinity, alignment: .leading)
-                        Divider()
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(unpaid.formatted(.currency(code: "GBP"))).font(.title2.bold())
-                            Text("Unpaid expenses").font(.caption).foregroundStyle(.secondary)
-                        }.frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                }.padding(.vertical, 8)
+        PTScroll {
+            welcome
+            HStack(alignment: .top, spacing: 12) {
+                MetricTile(title: "Open items", value: String(pendingCount), description: "Handovers, decisions and expenses awaiting action.")
+                Button { open(.rules) } label: {
+                    MetricTile(title: "Rules", value: String(store.records.filter { $0.kind == .agreement }.count), description: "Saved agreement rules.")
+                }.buttonStyle(.plain)
             }
-            Section("Quick add") {
-                ForEach([RecordKind.event, .handover, .expense, .communication], id: \.self) { kind in
-                    Button { editing = FamilyRecord(kind: kind) } label: {
-                        HStack { KindIcon(kind: kind); Text("Add \(kind.singular.lowercased())").foregroundStyle(.primary); Spacer(); Image(systemName: "plus.circle").foregroundStyle(accent) }
-                    }.buttonStyle(.plain)
+            PTCard {
+                HStack(alignment: .center, spacing: 10) {
+                    PTHeading(title: "Upcoming events", subtitle: "Your next family plans.")
+                    Button("View calendar") { open(.calendar) }.buttonStyle(PTButtonStyle(compact: true))
                 }
-            }
-            Section("Upcoming") {
-                if upcoming.isEmpty { EmptyMessage(icon: "calendar.badge.checkmark", title: "Nothing scheduled", message: "Add an event or handover to get started.") }
+                if upcoming.isEmpty {
+                    EmptyMessage(icon: "calendar", title: "Nothing coming up", message: "Add school runs, appointments, clubs or holidays.")
+                }
                 ForEach(Array(upcoming.prefix(8))) { item in
-                    NavigationLink { DetailPage(recordID: item.record.id) } label: { RecordRow(record: item.record, date: item.date) }
+                    NavigationLink { DetailPage(recordID: item.record.id) } label: { RecordRow(record: item.record, date: item.date) }.buttonStyle(.plain)
                 }
             }
-            if !store.children.isEmpty {
-                Section("Children") {
-                    ForEach(store.children) { child in
-                        NavigationLink { DetailPage(recordID: child.id) } label: { RecordRow(record: child) }
-                    }
+            PTCard {
+                HStack {
+                    PTHeading(title: "Expenses", subtitle: "Unpaid expenses")
+                    Text(unpaid.formatted(.currency(code: "GBP"))).font(.headline).foregroundStyle(PT.text)
+                    Button("View") { open(.expenses) }.buttonStyle(PTButtonStyle(compact: true))
                 }
             }
-        }.navigationTitle("Today").toolbar { ToolbarItem(placement: .navigationBarTrailing) { Button { store.lock() } label: { Image(systemName: "lock") }.accessibilityLabel("Lock app") } }
-        .sheet(item: $editing) { record in RecordEditor(record: record) }
+            PTCard {
+                HStack {
+                    PTHeading(title: "Children")
+                    Button("Add child") { editing = FamilyRecord(kind: .child) }.buttonStyle(PTButtonStyle(compact: true))
+                }
+                if store.children.isEmpty { EmptyMessage(icon: "person.2", title: "No children added", message: "Add a child to organise their records.") }
+                ForEach(store.children) { child in
+                    NavigationLink { DetailPage(recordID: child.id) } label: { RecordRow(record: child) }.buttonStyle(.plain)
+                }
+            }
+        }.sheet(item: $editing) { record in RecordEditor(record: record) }
+    }
+
+    private var welcome: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("YOUR FAMILY SPACE").font(.system(size: 11, weight: .heavy)).tracking(1.5).foregroundStyle(PT.welcomeMuted)
+            Text("Parenting Together").font(.system(size: 25, weight: .heavy)).tracking(-0.8).foregroundStyle(PT.welcomeText)
+            Text("Keep your family plans, records and agreements organised in one private space.")
+                .font(.subheadline).foregroundStyle(PT.welcomeMuted).fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 8) {
+                Button { editing = FamilyRecord(kind: .child) } label: { Label("Add child", systemImage: "plus") }
+                Button { editing = FamilyRecord(kind: .event) } label: { Label("Add event", systemImage: "calendar") }
+            }.buttonStyle(PTButtonStyle(compact: true))
+            Text("Solo mode • Records stay on this device").font(.caption).foregroundStyle(PT.welcomeMuted)
+        }.padding(18).frame(maxWidth: .infinity, alignment: .leading)
+            .background {
+                ZStack(alignment: .topTrailing) {
+                    RoundedRectangle(cornerRadius: PT.radius)
+                        .fill(LinearGradient(colors: [PT.welcomeStart, PT.welcomeEnd], startPoint: .leading, endPoint: .trailing))
+                    Circle().fill(LinearGradient(colors: [PT.purple, PT.teal], startPoint: .topLeading, endPoint: .bottomTrailing))
+                        .frame(width: 145, height: 145).blur(radius: 24).opacity(0.20).offset(x: 35, y: -55)
+                }.clipShape(RoundedRectangle(cornerRadius: PT.radius))
+            }
+            .overlay { RoundedRectangle(cornerRadius: PT.radius).strokeBorder(PT.line, lineWidth: 1) }
     }
 }
 
 @MainActor
 struct CalendarPage: View {
     @EnvironmentObject var store: FamilyStore
+    var wide = false
     @State private var selected = Date()
+    @State private var month = Date()
     @State private var editing: FamilyRecord?
+    @State private var draft = FamilyRecord(kind: .event, date: Date().addingTimeInterval(3600))
+    @State private var saved = false
+
+    private var calendar: Calendar { Calendar.current }
+    private var days: [Date] {
+        guard let first = calendar.date(from: calendar.dateComponents([.year,.month], from: month)),
+              let range = calendar.range(of: .day, in: .month, for: first) else { return [] }
+        let gap = (calendar.component(.weekday, from: first) + 5) % 7
+        let count = ((gap + range.count + 6) / 7) * 7
+        return (0..<count).compactMap { calendar.date(byAdding: .day, value: $0 - gap, to: first) }
+    }
     var items: [ScheduledItem] {
-        let start = Calendar.current.startOfDay(for: selected)
-        let end = Calendar.current.date(byAdding: .day, value: 1, to: start)?.addingTimeInterval(-1) ?? start
+        let start = calendar.startOfDay(for: selected)
+        let end = calendar.date(byAdding: .day, value: 1, to: start)?.addingTimeInterval(-1) ?? start
         return store.items(from: start, to: end, includeClosed: true)
     }
+
     var body: some View {
-        List {
-            Section {
-                DatePicker("Selected date", selection: $selected, displayedComponents: .date).datePickerStyle(.graphical).labelsHidden()
+        PTScroll {
+            if wide {
+                HStack(alignment: .top, spacing: 14) { monthCard; quickCard.frame(maxWidth: 360) }
+            } else {
+                monthCard
+                quickCard
             }
-            Section(selected.formatted(date: .complete, time: .omitted)) {
-                if items.isEmpty { EmptyMessage(icon: "calendar", title: "No events", message: "Add a calendar event or a handover.") }
+            PTCard {
+                HStack {
+                    PTHeading(title: selected.formatted(date: .complete, time: .omitted))
+                    Button("Handover") { editing = FamilyRecord(kind: .handover, date: draft.start) }.buttonStyle(PTButtonStyle(compact: true))
+                }
+                if items.isEmpty { EmptyMessage(icon: "calendar", title: "No events", message: "Nothing scheduled for this day.") }
                 ForEach(items) { item in
-                    NavigationLink { DetailPage(recordID: item.record.id) } label: { RecordRow(record: item.record, date: item.date) }
+                    NavigationLink { DetailPage(recordID: item.record.id) } label: { RecordRow(record: item.record, date: item.date) }.buttonStyle(.plain)
                 }
             }
-            Section {
-                Button { editing = FamilyRecord(kind: .event, date: selected) } label: { Label("Add event", systemImage: "plus.circle.fill") }
-                Button { editing = FamilyRecord(kind: .handover, date: selected) } label: { Label("Add handover", systemImage: "arrow.left.arrow.right") }
+        }.sheet(item: $editing, onDismiss: {
+            if store.records.contains(where: { $0.id == draft.id }) { draft = FamilyRecord(kind: .event, date: draft.start) }
+        }) { record in RecordEditor(record: record) }
+        .onChange(of: draft.start) { start in if draft.end < start { draft.end = start.addingTimeInterval(3600) } }
+    }
+
+    private var monthCard: some View {
+        let visible = days
+        let lower = visible.first ?? selected
+        let upper = calendar.date(byAdding: .day, value: 1, to: visible.last ?? selected)?.addingTimeInterval(-1) ?? selected
+        let groups = Dictionary(grouping: store.items(from: lower, to: upper, includeClosed: true)) { calendar.startOfDay(for: $0.date) }
+        return PTCard {
+            HStack {
+                Button { changeMonth(-1) } label: { PTIcon(symbol: "chevron.left") }.buttonStyle(.plain).accessibilityLabel("Previous month")
+                Spacer()
+                Text(month.formatted(.dateTime.month(.wide).year())).font(.headline).foregroundStyle(PT.text)
+                Spacer()
+                Button { changeMonth(1) } label: { PTIcon(symbol: "chevron.right") }.buttonStyle(.plain).accessibilityLabel("Next month")
             }
-        }.navigationTitle("Calendar").toolbar { ToolbarItem(placement: .navigationBarTrailing) { Button("Today") { selected = Date() } } }
-        .sheet(item: $editing) { record in RecordEditor(record: record) }
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(minimum: 0), spacing: 4), count: 7), spacing: 4) {
+                ForEach(["Mon","Tue","Wed","Thu","Fri","Sat","Sun"], id: \.self) { day in
+                    Text(day).font(.system(size: 10, weight: .semibold)).foregroundStyle(PT.muted)
+                }
+                ForEach(visible, id: \.self) { day in
+                    dayCell(day, events: groups[calendar.startOfDay(for: day)] ?? [])
+                }
+            }
+        }
+    }
+
+    private func dayCell(_ day: Date, events: [ScheduledItem]) -> some View {
+        let isSelected = calendar.isDate(day, inSameDayAs: selected)
+        let isToday = calendar.isDateInToday(day)
+        let inMonth = calendar.isDate(day, equalTo: month, toGranularity: .month)
+        return Button { choose(day) } label: {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(String(calendar.component(.day, from: day))).font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(inMonth ? PT.text : PT.muted.opacity(0.65))
+                ForEach(Array(events.prefix(2))) { event in
+                    Text(event.record.title).font(.system(size: 8, weight: .semibold)).lineLimit(1)
+                        .foregroundStyle(event.record.kind == .handover ? PT.teal : PT.purple)
+                        .padding(.horizontal, 3).padding(.vertical, 2)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background((event.record.kind == .handover ? PT.teal : PT.purple).opacity(0.15), in: RoundedRectangle(cornerRadius: 4))
+                }
+                if events.count > 2 { Text("+\(events.count - 2)").font(.system(size: 8)).foregroundStyle(PT.muted) }
+                Spacer(minLength: 0)
+            }.padding(4).frame(maxWidth: .infinity, minHeight: 57, alignment: .topLeading)
+                .background(isSelected ? PT.soft : PT.panel, in: RoundedRectangle(cornerRadius: 8))
+                .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(isToday || isSelected ? PT.purple : PT.line, lineWidth: isToday ? 2 : 1) }
+        }.buttonStyle(.plain).accessibilityLabel("\(day.formatted(date: .complete, time: .omitted)), \(events.count) events")
+            .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    private var quickCard: some View {
+        PTCard {
+            HStack {
+                PTHeading(title: "Add event", subtitle: "Add directly to your calendar.")
+                Button("+ Add") { add() }.buttonStyle(PTButtonStyle(compact: true))
+                    .disabled(draft.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+            PTField(title: "Title") { TextField("School pickup", text: $draft.title) }
+            PTField(title: "Notes") { TextField("Optional", text: $draft.notes, axis: .vertical).lineLimit(1...3) }
+            PTField(title: "Starts") { DatePicker("Starts", selection: $draft.start).labelsHidden().frame(maxWidth: .infinity, alignment: .leading) }
+            PTField(title: "Ends") { DatePicker("Ends", selection: $draft.end, in: draft.start...).labelsHidden().frame(maxWidth: .infinity, alignment: .leading) }
+            HStack(alignment: .top, spacing: 10) {
+                PTField(title: "Repeat") {
+                    Picker("Repeat", selection: $draft.recurrence) { ForEach(RepeatRule.allCases) { rule in Text(rule.rawValue).tag(rule) } }.labelsHidden()
+                }
+                PTField(title: "Reminder") {
+                    Picker("Reminder", selection: $draft.reminder) {
+                        ForEach([-1,0,15,60,1440], id: \.self) { minutes in Text(reminderLabel(minutes)).tag(minutes) }
+                    }.labelsHidden()
+                }
+            }
+            Button("More options") { editing = draft }.buttonStyle(PTButtonStyle(compact: true))
+            if saved { Label("Event added", systemImage: "checkmark.circle").font(.caption).foregroundStyle(PT.success) }
+        }
+    }
+
+    private func changeMonth(_ delta: Int) {
+        if let changed = calendar.date(byAdding: .month, value: delta, to: month) { month = changed }
+    }
+    private func choose(_ day: Date) {
+        selected = day
+        if !calendar.isDate(day, equalTo: month, toGranularity: .month) { month = day }
+        let time = calendar.isDateInToday(day) ? Date().addingTimeInterval(3600) : calendar.startOfDay(for: day)
+        draft.start = time
+        draft.end = time.addingTimeInterval(3600)
+        saved = false
+    }
+    private func add() {
+        do {
+            try store.save(draft)
+            selected = draft.start
+            month = draft.start
+            draft = FamilyRecord(kind: .event, date: draft.start)
+            saved = true
+        } catch { store.errorMessage = error.localizedDescription }
     }
 }
 
@@ -618,30 +1081,18 @@ struct RecordsPage: View {
         }.sorted { $0.modified > $1.modified }
     }
     var body: some View {
-        List {
-            if search.isEmpty {
-                Section {
-                    ForEach(RecordKind.allCases) { kind in
-                        NavigationLink {
-                            CategoryPage(kind: kind)
-                        } label: {
-                            HStack(spacing: 12) { KindIcon(kind: kind); Text(kind.title).font(.headline); Spacer(); Text("\(store.records.filter { $0.kind == kind }.count)").foregroundStyle(.secondary) }
-                        }
-                    }
+        PTScroll {
+            PTCard {
+                PTHeading(title: "Search private records")
+                PTField(title: "Search") {
+                    HStack { Image(systemName: "magnifyingglass").foregroundStyle(PT.muted); TextField("Search messages, events and records", text: $search) }
                 }
-                Section("Recently updated") {
-                    if results.isEmpty { EmptyMessage(icon: "folder", title: "No records yet", message: "Choose a category to add your first record.") }
-                    ForEach(Array(results.prefix(5))) { record in
-                        NavigationLink { DetailPage(recordID: record.id) } label: { RecordRow(record: record) }
-                    }
-                }
-            } else {
-                if results.isEmpty { EmptyMessage(icon: "magnifyingglass", title: "No matches", message: "Try a different search.") }
-                ForEach(results) { record in
-                    NavigationLink { DetailPage(recordID: record.id) } label: { RecordRow(record: record) }
+                if results.isEmpty { EmptyMessage(icon: "magnifyingglass", title: search.isEmpty ? "No records yet" : "No matches", message: search.isEmpty ? "Add records to get started." : "Try a different search.") }
+                ForEach(search.isEmpty ? Array(results.prefix(10)) : results) { record in
+                    NavigationLink { DetailPage(recordID: record.id) } label: { RecordRow(record: record) }.buttonStyle(.plain)
                 }
             }
-        }.navigationTitle("Records").searchable(text: $search, prompt: "Search private records")
+        }
     }
 }
 
@@ -651,18 +1102,62 @@ struct CategoryPage: View {
     let kind: RecordKind
     @State private var editing: FamilyRecord?
     var records: [FamilyRecord] { store.records.filter { $0.kind == kind }.sorted { $0.start > $1.start } }
+    private var heading: String {
+        switch kind {
+        case .handover: return "Handover record"
+        case .decision: return "Structured decisions"
+        case .expense: return "Expenses"
+        case .agreement: return "Saved agreement rules"
+        case .communication: return "Communication log"
+        case .child: return "Children"
+        case .event: return "Calendar events"
+        }
+    }
+    private var subtitle: String {
+        switch kind {
+        case .handover: return "Keep pickups and drop-offs organised."
+        case .decision: return "Save choices and their status in one place."
+        case .expense: return "Amounts, receipts and payment status."
+        case .agreement: return "Keep important parenting rules close at hand."
+        case .communication: return "Personal log only. Entries are not sent to another parent."
+        case .child: return "Profiles and important details."
+        case .event: return "Your upcoming family plans."
+        }
+    }
     var body: some View {
-        List {
-            if kind == .communication {
-                Section { Text("Personal log only. Entries are not sent to another parent.").font(.footnote).foregroundStyle(.secondary) }
+        PTScroll {
+            PTCard {
+                HStack(alignment: .center, spacing: 8) {
+                    PTHeading(title: heading, subtitle: subtitle)
+                    Button(kind == .communication ? "New entry" : kind == .agreement ? "Add rule" : "New \(kind.singular.lowercased())") { editing = FamilyRecord(kind: kind) }
+                        .buttonStyle(PTButtonStyle(compact: true)).fixedSize(horizontal: true, vertical: false)
+                }
+                if kind == .expense {
+                    let unpaid = records.filter { $0.status == "Unpaid" }.reduce(Int64(0)) { $0 + $1.amountPence }
+                    let total = records.reduce(Int64(0)) { $0 + $1.amountPence }
+                    HStack(alignment: .top, spacing: 8) {
+                        MetricTile(title: "Total", value: (Double(total)/100).formatted(.currency(code: "GBP")), description: "Recorded expenses")
+                        MetricTile(title: "Unpaid", value: (Double(unpaid)/100).formatted(.currency(code: "GBP")), description: "Awaiting payment")
+                    }
+                }
+                if records.isEmpty {
+                    EmptyMessage(icon: kind.icon, title: kind == .communication ? "No entries yet" : "No \(kind == .agreement ? "rules" : kind.title.lowercased()) yet", message: "Add a record to get started.")
+                }
+                ForEach(records) { record in
+                    NavigationLink { DetailPage(recordID: record.id) } label: {
+                        if kind == .communication {
+                            VStack(alignment: .leading, spacing: 5) {
+                                Text(record.title).font(.subheadline.weight(.bold))
+                                if !record.notes.isEmpty { Text(record.notes).font(.subheadline).lineLimit(5) }
+                                Text(record.start.formatted(date: .abbreviated, time: .shortened)).font(.caption).foregroundStyle(PT.muted)
+                            }.padding(13).frame(maxWidth: .infinity, alignment: .leading).foregroundStyle(PT.text)
+                                .background(PT.panel2, in: RoundedRectangle(cornerRadius: 15))
+                                .overlay { RoundedRectangle(cornerRadius: 15).strokeBorder(PT.line, lineWidth: 1) }
+                        } else { RecordRow(record: record) }
+                    }.buttonStyle(.plain)
+                }
             }
-            if records.isEmpty { EmptyMessage(icon: kind.icon, title: "No \(kind.title.lowercased()) yet", message: "Use + to add a record.") }
-            ForEach(records) { record in
-                NavigationLink { DetailPage(recordID: record.id) } label: { RecordRow(record: record) }
-            }
-        }.navigationTitle(kind.title).toolbar { ToolbarItem(placement: .navigationBarTrailing) {
-            Button { editing = FamilyRecord(kind: kind) } label: { Image(systemName: "plus.circle.fill").font(.title3) }.accessibilityLabel("Add \(kind.singular)")
-        } }.sheet(item: $editing) { record in RecordEditor(record: record) }
+        }.sheet(item: $editing) { record in RecordEditor(record: record) }
     }
 }
 
@@ -679,8 +1174,8 @@ struct DetailPage: View {
     var body: some View {
         Group {
             if let record = store.records.first(where: { $0.id == recordID }) {
-                List {
-                    Section {
+                PTScroll {
+                    PTCard {
                         HStack(alignment: .top, spacing: 14) { KindIcon(kind: record.kind); VStack(alignment: .leading, spacing: 5) { Text(record.title).font(.title2.bold()); Text(record.kind.singular).foregroundStyle(.secondary) } }
                         if let child = store.childName(record.childID) { LabeledContent("Child", value: child) }
                         if record.kind != .agreement && record.kind != .decision { LabeledContent(record.kind == .child ? "Date of birth" : "Date", value: record.start.formatted(date: .abbreviated, time: record.kind.scheduled ? .shortened : .omitted)) }
@@ -690,18 +1185,22 @@ struct DetailPage: View {
                         if !record.status.isEmpty { LabeledContent("Status", value: record.status) }
                         if record.kind == .expense { LabeledContent("Amount", value: record.money) }
                     }
-                    if !record.notes.isEmpty { Section("Notes") { Text(record.notes).textSelection(.enabled) } }
+                    if !record.notes.isEmpty { PTCard { PTHeading(title: "Notes"); Text(record.notes).textSelection(.enabled) } }
                     if let attachment = record.attachment {
-                        Section("Receipt / attachment") {
-                            Button { showReceipt = true } label: { Label(attachment.name, systemImage: "paperclip") }
+                        PTCard {
+                            PTHeading(title: "Receipt / attachment")
+                            Button { showReceipt = true } label: { Label(attachment.name, systemImage: "paperclip").frame(maxWidth: .infinity, alignment: .leading) }.buttonStyle(PTButtonStyle())
                         }
                     }
-                    Section("History") { LabeledContent("Created", value: record.created.formatted()); LabeledContent("Updated", value: record.modified.formatted()) }
-                    Section {
-                        Button { showExport = true } label: { Label("Export record as PDF", systemImage: "square.and.arrow.up") }
-                        Button("Delete record", role: .destructive) { confirmDelete = true }
+                    PTCard { PTHeading(title: "History"); LabeledContent("Created", value: record.created.formatted()); LabeledContent("Updated", value: record.modified.formatted()) }
+                    PTCard {
+                        Button { showExport = true } label: { Label("Export record as PDF", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity) }.buttonStyle(PTButtonStyle())
+                        Button("Delete record", role: .destructive) { confirmDelete = true }.foregroundStyle(PT.danger).frame(maxWidth: .infinity)
                     }
                 }.navigationTitle(record.kind.singular).navigationBarTitleDisplayMode(.inline)
+                    .toolbar(.visible, for: .navigationBar)
+                    .toolbarBackground(PT.bg, for: .navigationBar)
+                    .toolbarBackground(.visible, for: .navigationBar)
                     .toolbar { ToolbarItem(placement: .navigationBarTrailing) { Button("Edit") { editing = record } } }
                     .confirmationDialog("Delete this record?", isPresented: $confirmDelete, titleVisibility: .visible) {
                         Button("Delete", role: .destructive) { do { try store.delete(record); dismiss() } catch { store.errorMessage = error.localizedDescription } }
@@ -752,48 +1251,66 @@ struct RecordEditor: View {
     }
     var body: some View {
         NavigationStack {
-            Form {
-                Section(record.kind.singular) {
-                    TextField(record.kind == .child ? "Child's name" : "Title", text: $record.title)
+            PTScroll {
+                PTCard {
+                    PTHeading(title: record.kind.singular)
+                    PTField(title: record.kind == .child ? "Child's name" : "Title") {
+                        TextField(record.kind == .child ? "Child's name" : "Title", text: $record.title)
+                    }
                     if record.kind != .child && !store.children.isEmpty {
-                        Picker("Child", selection: $record.childID) {
-                            Text("All children").tag(Optional<UUID>.none)
-                            ForEach(store.children) { child in Text(child.title).tag(Optional(child.id)) }
+                        PTField(title: "Child") {
+                            Picker("Child", selection: $record.childID) {
+                                Text("All children").tag(Optional<UUID>.none)
+                                ForEach(store.children) { child in Text(child.title).tag(Optional(child.id)) }
+                            }.labelsHidden()
                         }
                     }
-                    if record.kind == .child { DatePicker("Date of birth", selection: $record.start, in: ...Date(), displayedComponents: .date) }
-                    else if record.kind.scheduled {
-                        DatePicker("Starts", selection: $record.start)
-                        DatePicker("Ends", selection: $record.end, in: record.start...)
-                        Picker("Repeat", selection: $record.recurrence) { ForEach(RepeatRule.allCases) { rule in Text(rule.rawValue).tag(rule) } }
-                        Picker("Reminder", selection: $record.reminder) { ForEach([-1, 0, 15, 60, 1440], id: \.self) { minutes in Text(reminderLabel(minutes)).tag(minutes) } }
-                        TextField("Location", text: $record.location)
+                    if record.kind == .child {
+                        PTField(title: "Date of birth") { DatePicker("Date of birth", selection: $record.start, in: ...Date(), displayedComponents: .date).labelsHidden() }
+                    } else if record.kind.scheduled {
+                        PTField(title: "Starts") { DatePicker("Starts", selection: $record.start).labelsHidden() }
+                        PTField(title: "Ends") { DatePicker("Ends", selection: $record.end, in: record.start...).labelsHidden() }
+                        PTField(title: "Repeat") {
+                            Picker("Repeat", selection: $record.recurrence) { ForEach(RepeatRule.allCases) { rule in Text(rule.rawValue).tag(rule) } }.labelsHidden()
+                        }
+                        PTField(title: "Reminder") {
+                            Picker("Reminder", selection: $record.reminder) { ForEach([-1, 0, 15, 60, 1440], id: \.self) { minutes in Text(reminderLabel(minutes)).tag(minutes) } }.labelsHidden()
+                        }
+                        PTField(title: "Location") { TextField("Optional", text: $record.location) }
                     } else if record.kind == .expense || record.kind == .communication {
-                        DatePicker("Date", selection: $record.start, displayedComponents: record.kind == .expense ? .date : [.date,.hourAndMinute])
+                        PTField(title: "Date") { DatePicker("Date", selection: $record.start, displayedComponents: record.kind == .expense ? .date : [.date,.hourAndMinute]).labelsHidden() }
                     }
-                    if record.kind.hasStatus { Picker("Status", selection: $record.status) { ForEach(record.kind.statuses, id: \.self) { Text($0).tag($0) } } }
+                    if record.kind.hasStatus {
+                        PTField(title: "Status") { Picker("Status", selection: $record.status) { ForEach(record.kind.statuses, id: \.self) { Text($0).tag($0) } }.labelsHidden() }
+                    }
                     if record.kind == .expense {
-                        TextField("Amount (£)", text: $amount).keyboardType(.decimalPad)
+                        PTField(title: "Amount (£)") { TextField("0.00", text: $amount).keyboardType(.decimalPad) }
                     }
                     if record.kind == .handover || record.kind == .communication || record.kind == .child {
-                        TextField(record.kind == .child ? "School / emergency contact" : "Contact / other parent", text: $record.contact)
+                        PTField(title: record.kind == .child ? "School / emergency contact" : "Contact / other parent") { TextField("Optional", text: $record.contact) }
                     }
+                    PTField(title: "Notes") { TextEditor(text: $record.notes).scrollContentBackground(.hidden).frame(minHeight: 100) }
                 }
-                Section("Notes") { TextEditor(text: $record.notes).frame(minHeight: 130) }
                 if record.kind == .expense || record.kind == .communication {
-                    Section("Receipt / attachment") {
+                    PTCard {
+                        PTHeading(title: "Receipt / attachment")
                         if let attachment = record.attachment {
                             Text(attachment.name).lineLimit(2)
-                            Button("Remove attachment", role: .destructive) { record.attachment = nil }
+                            Button("Remove attachment", role: .destructive) { record.attachment = nil }.foregroundStyle(PT.danger)
                         }
-                        PhotosPicker(selection: $photo, matching: .images) { Label("Choose photo", systemImage: "photo") }
-                        Button { importing = true } label: { Label("Choose PDF or image", systemImage: "paperclip") }
+                        PhotosPicker(selection: $photo, matching: .images) { Label("Choose photo", systemImage: "photo").frame(maxWidth: .infinity) }.buttonStyle(PTButtonStyle())
+                        Button { importing = true } label: { Label("Choose PDF or image", systemImage: "paperclip").frame(maxWidth: .infinity) }.buttonStyle(PTButtonStyle())
                         if loadingReceipt { ProgressView("Loading attachment") }
-                        Text("Up to 8 MiB per attachment. Stored inside the encrypted vault.").font(.caption).foregroundStyle(.secondary)
+                        Text("Up to 8 MiB per attachment. Stored inside the encrypted vault.").font(.caption).foregroundStyle(PT.muted)
                     }
                 }
-                if let error { Section { Text(error).foregroundStyle(.red) } }
+                if let error { Text(error).font(.subheadline).foregroundStyle(PT.danger) }
+                Button { save() } label: { Text("Save record").frame(maxWidth: .infinity) }
+                    .buttonStyle(PTButtonStyle(filled: true))
+                    .disabled(record.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || loadingReceipt)
             }.navigationTitle(store.records.contains { $0.id == record.id } ? "Edit \(record.kind.singular.lowercased())" : "New \(record.kind.singular.lowercased())").navigationBarTitleDisplayMode(.inline)
+                .toolbarBackground(PT.bg, for: .navigationBar)
+                .toolbarBackground(.visible, for: .navigationBar)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                     ToolbarItem(placement: .confirmationAction) { Button("Save") { save() }.disabled(record.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || loadingReceipt) }
@@ -923,34 +1440,35 @@ struct PreferencesPage: View {
     @EnvironmentObject var store: FamilyStore
     @AppStorage("nativeAppearance") private var appearance = "System"
     var body: some View {
-        List {
-            Section("Privacy") {
+        PTScroll {
+            PTCard {
+                PTHeading(title: "Appearance")
+                Picker("Theme", selection: $appearance) { ForEach(["System","Light","Dark"], id: \.self) { Text($0).tag($0) } }.pickerStyle(.segmented)
+            }
+            PTCard {
+                PTHeading(title: "Privacy")
                 Label("Face ID / device passcode required", systemImage: "faceid")
                 Label("AES-256-GCM encrypted local vault", systemImage: "lock.shield")
-                Button { store.lock() } label: { Label("Lock now", systemImage: "lock") }
-                Text("Data stays on this device. The key is protected by the device passcode and is not synced or backed up. Deleting the app or removing the device passcode may make records unrecoverable.").font(.footnote).foregroundStyle(.secondary)
+                Text("Data stays on this device. The key is protected by the device passcode and is not synced or backed up. Deleting the app or removing the device passcode may make records unrecoverable.").font(.footnote).foregroundStyle(PT.muted)
+                Button { store.lock() } label: { Label("Lock now", systemImage: "lock").frame(maxWidth: .infinity) }.buttonStyle(PTButtonStyle())
             }
-            Section("Notifications") {
+            PTCard {
+                PTHeading(title: "Notifications")
                 LabeledContent("Local reminders", value: store.notificationStatus)
-                Button { Task { await store.requestNotifications() } } label: { Label("Enable reminders", systemImage: "bell.badge") }
+                Button { Task { await store.requestNotifications() } } label: { Label("Enable reminders", systemImage: "bell.badge").frame(maxWidth: .infinity) }.buttonStyle(PTButtonStyle())
                 if store.notificationStatus == "Off in Settings" {
-                    Button("Open notification settings") { if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) } }
+                    Button("Open notification settings") { if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) } }.buttonStyle(PTButtonStyle())
                 }
-                Text("Calendar and handover reminders are scheduled locally for the next 60 days, up to 60 at a time. Reopen the app to renew future reminders. Notifications do not show family details.").font(.footnote).foregroundStyle(.secondary)
+                Text("Calendar and handover reminders are scheduled locally for the next 60 days, up to 60 at a time. Reopen the app to renew future reminders. Notifications do not show family details.").font(.footnote).foregroundStyle(PT.muted)
             }
-            Section("Appearance") {
-                Picker("Theme", selection: $appearance) { ForEach(["System","Light","Dark"], id: \.self) { Text($0).tag($0) } }
-            }
-            Section("Activity") {
-                NavigationLink("Local change history") { AuditPage() }
-            }
-            Section("About") {
+            PTCard {
+                PTHeading(title: "About")
                 LabeledContent("Storage", value: "This iPhone / iPad")
                 LabeledContent("Sync", value: "Not connected")
                 LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.1")
-                Text("Native local edition. No website, login server or internet connection is required. Co-parent sharing and remote push notifications are not available in this build.").font(.footnote).foregroundStyle(.secondary)
+                Text("Native local edition. No website, login server or internet connection is required. Co-parent sharing and remote push notifications are not available in this build.").font(.footnote).foregroundStyle(PT.muted)
             }
-        }.navigationTitle("Settings")
+        }
     }
 }
 
@@ -958,15 +1476,29 @@ struct PreferencesPage: View {
 struct AuditPage: View {
     @EnvironmentObject var store: FamilyStore
     var body: some View {
-        List {
-            Section { Text("A private local history, not independently verified evidence of authorship.").font(.footnote).foregroundStyle(.secondary) }
-            ForEach(Array((store.vault?.audit ?? []).reversed())) { item in
-                VStack(alignment: .leading, spacing: 5) {
-                    Text("\(item.action) \(item.kind.lowercased())").font(.headline)
-                    Text(item.title).font(.subheadline)
-                    Text(item.when.formatted()).font(.caption).foregroundStyle(.secondary)
+        PTScroll {
+            PTCard {
+                PTHeading(title: "Message records", subtitle: "Communication entries saved locally.")
+                Text(String(store.records.filter { $0.kind == .communication }.count)).font(.system(size: 30, weight: .heavy)).foregroundStyle(PT.purple)
+                Text("This is a private local history, not independently verified evidence of authorship. Individual records can be exported as PDF from their details.").font(.footnote).foregroundStyle(PT.warning)
+                    .padding(10).frame(maxWidth: .infinity, alignment: .leading)
+                    .background(PT.warning.opacity(0.09), in: RoundedRectangle(cornerRadius: 12))
+            }
+            PTCard {
+                PTHeading(title: "Recent activity", subtitle: "Your automatically timestamped local change history.")
+                let history = Array((store.vault?.audit ?? []).reversed())
+                if history.isEmpty { EmptyMessage(icon: "clock", title: "No recent activity yet", message: "Activity will appear here automatically.") }
+                ForEach(history) { item in
+                    HStack(alignment: .top, spacing: 12) {
+                        Circle().strokeBorder(PT.purple, lineWidth: 2).frame(width: 10, height: 10).padding(.top, 4)
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text("\(item.action) \(item.kind.lowercased())".uppercased()).font(.caption2.weight(.heavy)).foregroundStyle(PT.purple)
+                            Text(item.title).font(.subheadline.weight(.bold)).foregroundStyle(PT.text)
+                            Text(item.when.formatted()).font(.caption).foregroundStyle(PT.muted)
+                        }.frame(maxWidth: .infinity, alignment: .leading)
+                    }.padding(.vertical, 5)
                 }
             }
-        }.navigationTitle("Change history")
+        }
     }
 }
